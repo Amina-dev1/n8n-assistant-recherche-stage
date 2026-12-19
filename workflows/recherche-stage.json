@@ -1,1 +1,455 @@
-
+{
+  "name": "Assistant recherche de stage",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Assistant de recherche de stage\n\n**Installation :**\n1. Créer les credentials n8n : **Adzuna** (app_key, via Custom Auth), **Google Gemini (PaLM) API**, **Google Sheets** et **Gmail**.\n2. Dans **Config** : renseigner `adzuna_app_id`, le profil, les mots-clés et les départements. Vérifier `gemini_model`.\n3. Créer un Google Sheet avec un onglet `Offres` et cette ligne d'en-tête : id, date, titre, entreprise, lieu, contrat, score, resume, points_forts, manques, url, statut.\n4. Renseigner l'ID du Sheet dans **Read Seen Offers** et **Save to Sheet**, puis l'adresse e-mail dans **Send a message**.\n5. Tester avec *Execute workflow*, puis publier le workflow.\n\nAucune clé ni donnée personnelle ne doit être écrite dans les nœuds avant un export public.",
+        "height": 560,
+        "width": 360
+      },
+      "id": "a4054200-1d48-40f9-89d7-1a0dcb4cedd4",
+      "name": "Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        144,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "a005a731-254c-4990-9103-dd6244070a4a",
+      "name": "Schedule 8h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        560,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "adzuna_app_id",
+              "name": "adzuna_app_id",
+              "value": "VOTRE_ADZUNA_APP_ID",
+              "type": "string"
+            },
+            {
+              "id": "motsCles",
+              "name": "motsCles",
+              "value": "stage développeur,stage développeur full stack,stage Java Spring Boot",
+              "type": "string"
+            },
+            {
+              "id": "departements",
+              "name": "departements",
+              "value": "Paris,Orléans,Lyon",
+              "type": "string"
+            },
+            {
+              "id": "exclusions",
+              "name": "exclusions",
+              "value": "senior,confirmé,expérimenté,manager,alternance,apprentissage,professionnalisation",
+              "type": "string"
+            },
+            {
+              "id": "profil",
+              "name": "profil",
+              "value": "Étudiante en Master 2 MIAGE (Université d'Orléans, parcours SIMSAB : SI de l'assurance, de la banque et de la retraite). Recherche un stage de 6 mois à partir d'avril 2027 en analyse, conception et développement, mobile partout en France. Compétences : Python, Java, Spring Boot, React, Angular, Django, PHP, JavaScript, SQL, API REST, MySQL, SQL Server, Power BI, UML, Git/GitHub, Jira, Agile/Scrum, n8n, MCP. Expérience : stage de développement front React et API PHP, projets d'équipe full-stack, projet personnel d'agent IA. Intérêt pour les agents IA appliqués aux métiers (assurance, banque, retraite, data).",
+              "type": "string"
+            },
+            {
+              "id": "gemini_model",
+              "name": "gemini_model",
+              "value": "gemini-3.5-flash-lite",
+              "type": "string"
+            },
+            {
+              "id": "minScore",
+              "name": "minScore",
+              "value": 5,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3b1a4a0b-402f-4f91-a30c-e2796f496d2b",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        784,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Config').first().json;\nconst split = v => String(v).split(',').map(x => x.trim()).filter(Boolean);\nconst out = [];\nfor (const k of split(cfg.motsCles)) {\n  for (const d of split(cfg.departements)) {\n    out.push({ json: { motsCles: k, lieu: d } });\n  }\n}\nreturn out;"
+      },
+      "id": "3e78d2e2-1530-4509-98e6-7639f73da198",
+      "name": "Build Queries",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1232,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.adzuna.com/v1/api/jobs/fr/search/1",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "app_id",
+              "value": "VOTRE_ADZUNA_APP_ID"
+            },
+            {
+              "name": "what",
+              "value": "={{ $json.motsCles }}"
+            },
+            {
+              "name": "where",
+              "value": "={{ $json.lieu }}"
+            },
+            {
+              "name": "results_per_page",
+              "value": "50"
+            },
+            {
+              "name": "max_days_old",
+              "value": "7"
+            },
+            {
+              "name": "sort_by",
+              "value": "date"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 600
+            }
+          }
+        }
+      },
+      "id": "11c69088-0df0-4fab-ab15-ac7d733efc0f",
+      "name": "Search Offers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        512
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Config').first().json;\nconst excl = String(cfg.exclusions || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean);\nconst seen = new Set();\nconst out = [];\nfor (const item of $input.all()) {\n  for (const o of (item.json.results || [])) {\n    if (!o.id || seen.has(o.id)) continue;\n    seen.add(o.id);\n    const titre = o.title || '';\n    if (excl.some(w => titre.toLowerCase().includes(w))) continue;\n    out.push({ json: {\n      id: String(o.id),\n      titre,\n      entreprise: (o.company && o.company.display_name) || 'Non précisé',\n      lieu: (o.location && o.location.display_name) || '',\n      contrat: o.contract_type || o.contract_time || '',\n      description: (o.description || '').slice(0, 1500),\n      url: o.redirect_url || '',\n      dateCreation: o.created || ''\n    }});\n  }\n}\nreturn out;"
+      },
+      "id": "0276e1dd-04de-4a77-aa28-40856067d63f",
+      "name": "Clean and Dedupe",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1664,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "VOTRE_ID_GOOGLE_SHEET",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Offres",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "0ae6a25c-eaeb-4dfb-bc18-14cab70dc317",
+      "name": "Read Seen Offers",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1888,
+        512
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Config').first().json;\nconst seen = new Set($input.all().map(i => String(i.json.id)).filter(x => x && x !== 'undefined'));\nconst max = Number(cfg.maxOffers) || 15;\nconst offers = $('Clean and Dedupe').all().map(i => i.json).filter(o => !seen.has(o.id)).slice(0, max);\nreturn offers.map(o => ({ json: { ...o, prompt:\n`Tu es un assistant de recherche de stage.\nProfil du candidat : ${cfg.profil}\n\nOffre :\nTitre : ${o.titre}\nEntreprise : ${o.entreprise}\nLieu : ${o.lieu}\nContrat : ${o.contrat}\nDescription : ${o.description}\n\nÉvalue la compatibilité entre le profil et l'offre.\nRéponds UNIQUEMENT avec un objet JSON de cette forme, sans texte autour :\n{\"score\": <entier de 0 à 10>, \"resume\": \"<résumé de l'offre en 2 lignes>\", \"points_forts\": \"<pourquoi ça colle>\", \"manques\": \"<ce qui manque au profil>\"}`\n}}));"
+      },
+      "id": "abc4ef2f-2d14-4cf4-a780-d258cbdbbd3d",
+      "name": "Filter New",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2112,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $('Config').first().json.gemini_model }}:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [{ text: $json.prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } }) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 4000
+            }
+          }
+        }
+      },
+      "id": "b23b63a1-bf77-4362-82e4-262f51267356",
+      "name": "Gemini Scoring",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2320,
+        512
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const offer = $('Filter New').itemMatching($itemIndex).json;\nconst s = v => Array.isArray(v) ? v.join(', ') : (v || '');\nlet r = { score: 0, resume: 'Analyse IA indisponible', points_forts: '', manques: '' };\ntry {\n  const txt = $json.candidates[0].content.parts[0].text.replace(/```json|```/g, '').trim();\n  const p = JSON.parse(txt);\n  r = { score: Number(p.score) || 0, resume: s(p.resume), points_forts: s(p.points_forts), manques: s(p.manques) };\n} catch (e) {\n  // Réponse du LLM invalide ou erreur d'API : on garde le score par défaut\n}\nreturn { json: {\n  id: offer.id,\n  date: new Date().toISOString().slice(0, 10),\n  titre: offer.titre,\n  entreprise: offer.entreprise,\n  lieu: offer.lieu,\n  contrat: offer.contrat,\n  score: r.score,\n  resume: r.resume,\n  points_forts: r.points_forts,\n  manques: r.manques,\n  url: offer.url,\n  statut: 'À postuler'\n}};"
+      },
+      "id": "1c7d6e7a-9381-4929-ace4-a0dfa98a17b9",
+      "name": "Parse Score",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2544,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "VOTRE_ID_GOOGLE_SHEET",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Offres",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "1fc2b3c4-0d89-40bd-b628-280eb929b4e9",
+      "name": "Save to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2768,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Config').first().json;\nconst all = $('Parse Score').all().map(i => i.json);\nconst top = all.filter(o => o.score >= Number(cfg.minScore)).sort((a, b) => b.score - a.score).slice(0, 5);\nlet msg = 'Veille stage : ' + all.length + ' nouvelles offres analysées, ' + top.length + ' pertinentes.\\n\\n';\ntop.forEach((o, i) => {\n  msg += (i + 1) + '. ' + o.titre + ' (' + o.entreprise + ', ' + o.lieu + ')\\n';\n  msg += 'Score ' + o.score + '/10 - ' + o.resume + '\\n' + o.url + '\\n\\n';\n});\nreturn [{ json: { message: msg } }];"
+      },
+      "id": "fb8625cb-dc1a-4a98-8e2f-8534933b9ca6",
+      "name": "Build Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2992,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "votre-email@exemple.com",
+        "subject": "Veille stage : nouvelles offres",
+        "emailType": "text",
+        "message": "={{ $json.message }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [
+        3216,
+        512
+      ],
+      "id": "1eda980c-c422-4ff7-9b6a-4df6eb2ea879",
+      "name": "Send a message",
+      "webhookId": "e011208e-9c8c-4f1f-826e-ec7979d96e61"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule 8h": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Build Queries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Queries": {
+      "main": [
+        [
+          {
+            "node": "Search Offers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Offers": {
+      "main": [
+        [
+          {
+            "node": "Clean and Dedupe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean and Dedupe": {
+      "main": [
+        [
+          {
+            "node": "Read Seen Offers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Seen Offers": {
+      "main": [
+        [
+          {
+            "node": "Filter New",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter New": {
+      "main": [
+        [
+          {
+            "node": "Gemini Scoring",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Scoring": {
+      "main": [
+        [
+          {
+            "node": "Parse Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Score": {
+      "main": [
+        [
+          {
+            "node": "Save to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Sheet": {
+      "main": [
+        [
+          {
+            "node": "Build Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Message": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "tags": []
+}
