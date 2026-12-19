@@ -1,5 +1,5 @@
 # n8n-assistant-recherche-stage
-# Assistant de recherche de stage (n8n)
+
 
 Workflow n8n qui collecte chaque matin des offres de stage, les note avec un LLM selon mon profil, les enregistre dans un Google Sheet et m'envoie un résumé par e-mail.
 
